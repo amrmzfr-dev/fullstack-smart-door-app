@@ -33,7 +33,7 @@ namespace {
 // CONFIG
 // ============================================================================
 
-constexpr char FIRMWARE_VERSION[] = "2.6.1";  // 2.6.1: keypad relay input with a fast interrupt path (Delco keypad). 2.2.0: OTA. 2.3.0: OTA crash safety (goes back to the old firmware if the new one is unhealthy)
+constexpr char FIRMWARE_VERSION[] = "2.7.0";  // 2.7.0: Friday break in the open hours; keypad input must stay closed ~40 ms before the lock releases (WiFi-retry spikes opened the door). 2.6.4: keypad input on GPIO27. 2.6.3: logs the keypad pin level. 2.6.2: keypad input re-arms only after the contact stayed open 2 s (a chattering input held the lock open). 2.6.1: keypad relay input with a fast interrupt path (Delco keypad). 2.2.0: OTA. 2.3.0: OTA crash safety (goes back to the old firmware if the new one is unhealthy)
 
 // OTA update (see runOtaUpdate). The file is only ever fetched from this
 // backend, from under this path, with the device key.
@@ -489,6 +489,11 @@ struct OpenHours {
   uint16_t from;        // minutes since local midnight
   uint16_t until;
   int16_t utcOffsetMin;
+  // Break inside the open hours (e.g. Friday 13:00-14:15): locked again.
+  bool breakEnabled;
+  uint8_t breakDays;    // bit 0 = Monday ... bit 6 = Sunday
+  uint16_t breakFrom;   // minutes since local midnight
+  uint16_t breakUntil;
 };
 
 OpenHours openHours = {};
@@ -502,19 +507,22 @@ OpenHours currentOpenHours() {
 
 bool validOpenHours(const OpenHours& hours) {
   return hours.from < hours.until && hours.until <= 24 * 60 && hours.utcOffsetMin >= -14 * 60 &&
-         hours.utcOffsetMin <= 14 * 60;
+         hours.utcOffsetMin <= 14 * 60 &&
+         (!hours.breakEnabled || (hours.breakFrom < hours.breakUntil && hours.breakUntil <= 24 * 60));
 }
 
 void loadOpenHours() {
   Preferences prefs;
   OpenHours saved = {};
   if (prefs.begin("hours", true)) {
-    if (prefs.getBytes("v1", &saved, sizeof(saved)) == sizeof(saved) && validOpenHours(saved)) {
+    if (prefs.getBytes("v2", &saved, sizeof(saved)) == sizeof(saved) && validOpenHours(saved)) {
       portENTER_CRITICAL(&statusMux);
       openHours = saved;
       portEXIT_CRITICAL(&statusMux);
-      Serial.printf("[SCHEDULE] loaded: %s, %02u:%02u-%02u:%02u, days mask 0x%02X\n", saved.enabled ? "on" : "off",
-                    saved.from / 60, saved.from % 60, saved.until / 60, saved.until % 60, saved.days);
+      Serial.printf("[SCHEDULE] loaded: %s, %02u:%02u-%02u:%02u, days mask 0x%02X; break %s %02u:%02u-%02u:%02u, days mask 0x%02X\n",
+                    saved.enabled ? "on" : "off", saved.from / 60, saved.from % 60, saved.until / 60, saved.until % 60,
+                    saved.days, saved.breakEnabled ? "on" : "off", saved.breakFrom / 60, saved.breakFrom % 60,
+                    saved.breakUntil / 60, saved.breakUntil % 60, saved.breakDays);
     }
     prefs.end();
   }
@@ -534,11 +542,13 @@ void storeOpenHours(const OpenHours& next) {
   portEXIT_CRITICAL(&statusMux);
   Preferences prefs;
   if (prefs.begin("hours", false)) {
-    prefs.putBytes("v1", &next, sizeof(next));
+    prefs.putBytes("v2", &next, sizeof(next));
     prefs.end();
   }
-  Serial.printf("[SCHEDULE] updated: %s, %02u:%02u-%02u:%02u, days mask 0x%02X\n", next.enabled ? "on" : "off",
-                next.from / 60, next.from % 60, next.until / 60, next.until % 60, next.days);
+  Serial.printf("[SCHEDULE] updated: %s, %02u:%02u-%02u:%02u, days mask 0x%02X; break %s %02u:%02u-%02u:%02u, days mask 0x%02X\n",
+                next.enabled ? "on" : "off", next.from / 60, next.from % 60, next.until / 60, next.until % 60, next.days,
+                next.breakEnabled ? "on" : "off", next.breakFrom / 60, next.breakFrom % 60, next.breakUntil / 60,
+                next.breakUntil % 60, next.breakDays);
 }
 
 void syncAccessList() {
@@ -596,6 +606,10 @@ void syncAccessList() {
     next.from = schedule["from"] | 0;
     next.until = schedule["until"] | 0;
     next.utcOffsetMin = schedule["utcOffsetMinutes"] | 0;
+    next.breakEnabled = schedule["breakEnabled"] | false;
+    next.breakDays = schedule["breakDays"] | 0;
+    next.breakFrom = schedule["breakFrom"] | 0;
+    next.breakUntil = schedule["breakUntil"] | 0;
     storeOpenHours(next);
   }
 
@@ -987,7 +1001,15 @@ bool linkScheduleWantsUnlocked() {
     return false;
   }
   const int minutes = parts.tm_hour * 60 + parts.tm_min;
-  return minutes >= hours.from && minutes < hours.until;
+  if (minutes < hours.from || minutes >= hours.until) {
+    return false;
+  }
+  // The break (e.g. Friday prayers): locked even though it is open hours.
+  if (hours.breakEnabled && (hours.breakDays & (1 << day)) != 0 && minutes >= hours.breakFrom &&
+      minutes < hours.breakUntil) {
+    return false;
+  }
+  return true;
 }
 
 void linkBegin() {

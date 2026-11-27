@@ -74,7 +74,7 @@ constexpr bool RELAY_ACTIVE_LOW = true;
 constexpr uint8_t PIN_EXIT_BUTTON = 19;  // Exit button input (pull-up), pressed = LOW
 // The Delco keypad checks its own PIN and closes its relay (NO + COM) when the PIN
 // is right. NO -> this pin, COM -> GND. Closed = LOW = "keypad said yes".
-constexpr uint8_t PIN_KEYPAD_RELAY = 26;
+constexpr uint8_t PIN_KEYPAD_RELAY = 27;
 
 // ---- Magnetic door contact (reed switch, dry contact, wired to GND) --------
 constexpr uint8_t PIN_DOOR_SENSOR = 23;  // Door contact input (pull-up)
@@ -245,16 +245,51 @@ void IRAM_ATTR onExitButtonChange() {
 DebouncedInput doorSensor = {PIN_DOOR_SENSOR, HIGH, HIGH, 0};
 DebouncedInput keypadRelay = {PIN_KEYPAD_RELAY, HIGH, HIGH, 0};
 
-// Fast path for the keypad's relay. The main loop can be busy for a moment with
-// network work, so waiting for it made the door open late. This interrupt drives
-// the lock relay the instant the keypad's contact closes; handleKeypadRelay()
-// then does the bookkeeping, and puts the lock back if it turns out to be noise.
+// Fast path for the keypad's relay. The main loop can be busy for a moment, so
+// waiting for it made the door open late. The interrupt only wakes a small
+// high-priority task; that task checks the contact really STAYS closed
+// (KEYPAD_CONFIRM_SAMPLES readings, KEYPAD_CONFIRM_STEP_MS apart) before it
+// releases the lock. A spike on the wire — e.g. from the WiFi radio retrying
+// while the network is down — is microseconds long and never gets that far.
+// handleKeypadRelay() then does the bookkeeping.
 volatile bool keypadClosedSeen = false;
 uint32_t lastKeypadTriggerAt = 0;
+constexpr uint32_t KEYPAD_REARM_MS = 2000;  // contact must stay open this long before the next PIN counts
+constexpr uint32_t KEYPAD_CONFIRM_STEP_MS = 10;
+constexpr uint8_t KEYPAD_CONFIRM_SAMPLES = 4;  // closed for ~40 ms = a real keypad relay
+volatile bool keypadArmed = true;
+uint32_t keypadHighSince = 0;
+TaskHandle_t keypadConfirmTask = nullptr;
 
 void IRAM_ATTR onKeypadRelayClosed() {
-  digitalWrite(PIN_RELAY, RELAY_ACTIVE_LOW ? LOW : HIGH);
-  keypadClosedSeen = true;
+  if (keypadConfirmTask == nullptr) {
+    return;
+  }
+  BaseType_t woke = pdFALSE;
+  vTaskNotifyGiveFromISR(keypadConfirmTask, &woke);
+  if (woke == pdTRUE) {
+    portYIELD_FROM_ISR();
+  }
+}
+
+void keypadConfirmLoop(void*) {
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    if (!keypadArmed) {
+      continue;  // right after a PIN, or a chattering contact: ignore
+    }
+    bool stayedClosed = true;
+    for (uint8_t i = 0; i < KEYPAD_CONFIRM_SAMPLES && stayedClosed; i++) {
+      vTaskDelay(pdMS_TO_TICKS(KEYPAD_CONFIRM_STEP_MS));
+      stayedClosed = digitalRead(PIN_KEYPAD_RELAY) == LOW;
+    }
+    if (stayedClosed) {
+      digitalWrite(PIN_RELAY, RELAY_ACTIVE_LOW ? LOW : HIGH);
+      keypadClosedSeen = true;
+    }
+    // Edges that came in while checking belong to this same press.
+    ulTaskNotifyTake(pdTRUE, 0);
+  }
 }
 
 // ---- Door ----
@@ -941,24 +976,44 @@ void handleExitButton(uint32_t now) {
 
 // The keypad's own relay closed: it accepted a PIN, so open the lock.
 void handleKeypadRelay(uint32_t now) {
+  // Shows on the serial monitor whenever the keypad's contact opens or closes.
+  static int lastLoggedLevel = -1;
+  const int level = digitalRead(PIN_KEYPAD_RELAY);
+  if (level != lastLoggedLevel) {
+    lastLoggedLevel = level;
+    Serial.printf("[KEYPAD_PIN] GPIO%u is now %s (armed: %s)\n", PIN_KEYPAD_RELAY, level == LOW ? "LOW (closed)" : "HIGH (open)",
+                  keypadArmed ? "yes" : "no");
+  }
+
+  // One PIN = one event. After a trigger the input is "disarmed" until the
+  // contact has stayed open for KEYPAD_REARM_MS. A loose wire or a chattering
+  // contact therefore cannot keep re-triggering and holding the lock open.
+  if (!keypadArmed) {
+    if (digitalRead(PIN_KEYPAD_RELAY) != HIGH) {
+      keypadHighSince = 0;
+    } else if (keypadHighSince == 0) {
+      keypadHighSince = now;
+    } else if (now - keypadHighSince >= KEYPAD_REARM_MS) {
+      keypadArmed = true;
+    }
+  }
+
   if (!keypadClosedSeen) {
     return;
   }
   keypadClosedSeen = false;
 
-  // The contact bounces for a moment when it closes; one real PIN is one event.
-  if (lastKeypadTriggerAt != 0 && now - lastKeypadTriggerAt < 1000) {
-    return;
-  }
-  // Still closed? If not, it was a spike of noise, not the keypad: undo the
-  // early release (unless something else really has the lock open).
-  if (digitalRead(PIN_KEYPAD_RELAY) != LOW) {
+  // The interrupt already released the lock. Undo that if this is not a real,
+  // new PIN (noise, chatter, or a repeat), unless something else has it open.
+  if (!keypadArmed || digitalRead(PIN_KEYPAD_RELAY) != LOW) {
     if (!relayUnlocked) {
       setRelayUnlocked(false);
     }
     return;
   }
 
+  keypadArmed = false;
+  keypadHighSince = 0;
   lastKeypadTriggerAt = now;
   Serial.println("[KEYPAD] keypad accepted a PIN");
   triggerUnlock(UnlockSource::Keypad, now);
@@ -1056,6 +1111,8 @@ void setup() {
   attachInterrupt(digitalPinToInterrupt(PIN_EXIT_BUTTON), onExitButtonChange, CHANGE);
   debounceInit(doorSensor, now);
   debounceInit(keypadRelay, now);
+  // Same core as loop(), above its priority, so a PIN is never kept waiting.
+  xTaskCreatePinnedToCore(keypadConfirmLoop, "keypad", 2048, nullptr, 5, &keypadConfirmTask, 1);
   attachInterrupt(digitalPinToInterrupt(PIN_KEYPAD_RELAY), onKeypadRelayClosed, FALLING);
   keypad.setDebounceTime(KEYPAD_DEBOUNCE_MS);
   // Wiegand is not started: this keypad judges the PIN itself and only closes a
