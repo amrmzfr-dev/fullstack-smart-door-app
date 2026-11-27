@@ -183,6 +183,18 @@ namespace SmartDoor.Api.Data.Migrations
                     b.Property<DateTimeOffset?>("PinUpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("ScheduleBreakDays")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("ScheduleBreakEnabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("ScheduleBreakFromMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ScheduleBreakUntilMinutes")
+                        .HasColumnType("integer");
+
                     b.Property<int>("ScheduleDays")
                         .HasColumnType("integer");
 

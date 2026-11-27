@@ -37,7 +37,7 @@ export function clearDoorPin(doorId: string): Promise<Door> {
 
 // ---- Open hours (unlocked from..until on chosen days) ----
 
-export function setDoorSchedule(doorId: string, schedule: Pick<DoorSchedule, "enabled" | "from" | "until" | "days">): Promise<Door> {
+export function setDoorSchedule(doorId: string, schedule: Omit<DoorSchedule, "utcOffsetMinutes">): Promise<Door> {
   return apiPut<Door>(`/doors/${doorId}/schedule`, schedule);
 }
 

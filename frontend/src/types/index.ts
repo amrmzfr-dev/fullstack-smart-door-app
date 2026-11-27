@@ -54,6 +54,11 @@ export interface DoorSchedule {
   until: string;
   days: number[];
   utcOffsetMinutes: number;
+  // Locked again inside the open hours on these days (e.g. Friday 13:00 - 14:15).
+  breakEnabled: boolean;
+  breakFrom: string;
+  breakUntil: string;
+  breakDays: number[];
 }
 
 // A door (one controller) as the admin sees it. Live state is null while the

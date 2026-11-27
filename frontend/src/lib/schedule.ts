@@ -17,23 +17,62 @@ export function describeDays(days: number[]): string {
   return days.map((day) => DAY_NAMES[day]).join(", ");
 }
 
+// "Locked 1:00 PM – 2:15 PM on Fri" (null when there is no break).
+export function describeBreak(schedule: DoorSchedule): string | null {
+  if (!schedule.breakEnabled || schedule.breakDays.length === 0) return null;
+  return `Locked ${formatClock(schedule.breakFrom)} – ${formatClock(schedule.breakUntil)} on ${describeDays(schedule.breakDays)}`;
+}
+
 // One plain sentence for a door's open hours.
 export function describeSchedule(schedule: DoorSchedule): string {
   if (!schedule.enabled) return "No open hours — opens only with a PIN, fingerprint or phone";
-  return `Unlocked ${formatClock(schedule.from)} – ${formatClock(schedule.until)}, ${describeDays(schedule.days)}`;
+  const hours = `Unlocked ${formatClock(schedule.from)} – ${formatClock(schedule.until)}, ${describeDays(schedule.days)}`;
+  const pause = describeBreak(schedule);
+  return pause ? `${hours}. ${pause}` : hours;
+}
+
+function toMinutes(value: string): number {
+  const [hours, minutes] = value.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+// Day (0 = Monday) and minutes since midnight in the door's own time zone.
+function localNow(schedule: DoorSchedule, nowMs: number): { day: number; minutes: number } {
+  const local = new Date(nowMs + schedule.utcOffsetMinutes * 60_000);
+  // getUTCDay: 0 = Sunday, so shift to 0 = Monday.
+  return { day: (local.getUTCDay() + 6) % 7, minutes: local.getUTCHours() * 60 + local.getUTCMinutes() };
+}
+
+function breakToday(schedule: DoorSchedule, day: number): boolean {
+  return schedule.breakEnabled && schedule.breakDays.includes(day);
+}
+
+// Is it the break right now (inside the open hours, but locked)?
+export function isInsideBreak(schedule: DoorSchedule, nowMs: number): boolean {
+  if (!schedule.enabled) return false;
+  const { day, minutes } = localNow(schedule, nowMs);
+  if (!schedule.days.includes(day) || !breakToday(schedule, day)) return false;
+  return minutes >= toMinutes(schedule.breakFrom) && minutes < toMinutes(schedule.breakUntil);
 }
 
 // Is the door inside its open hours right now (in the door's own time zone)?
 export function isInsideOpenHours(schedule: DoorSchedule, nowMs: number): boolean {
   if (!schedule.enabled) return false;
-  const local = new Date(nowMs + schedule.utcOffsetMinutes * 60_000);
-  // getUTCDay: 0 = Sunday, so shift to 0 = Monday.
-  const day = (local.getUTCDay() + 6) % 7;
+  const { day, minutes } = localNow(schedule, nowMs);
   if (!schedule.days.includes(day)) return false;
-  const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
-  const [fromH, fromM] = schedule.from.split(":").map(Number);
-  const [untilH, untilM] = schedule.until.split(":").map(Number);
-  return minutes >= fromH * 60 + fromM && minutes < untilH * 60 + untilM;
+  if (minutes < toMinutes(schedule.from) || minutes >= toMinutes(schedule.until)) return false;
+  return !isInsideBreak(schedule, nowMs);
+}
+
+// When the door next locks today: the start of today's break if it is still
+// ahead, otherwise the end of the open hours. "HH:mm".
+export function nextLockTime(schedule: DoorSchedule, nowMs: number): string {
+  const { day, minutes } = localNow(schedule, nowMs);
+  const breakFrom = toMinutes(schedule.breakFrom);
+  if (breakToday(schedule, day) && minutes < breakFrom && breakFrom < toMinutes(schedule.until)) {
+    return schedule.breakFrom;
+  }
+  return schedule.until;
 }
 
 export interface OpenHoursProgress {
@@ -46,13 +85,10 @@ export interface OpenHoursProgress {
 // How far through today's open hours the door is (null outside them).
 export function openHoursProgress(schedule: DoorSchedule, nowMs: number): OpenHoursProgress | null {
   if (!isInsideOpenHours(schedule, nowMs)) return null;
-  const local = new Date(nowMs + schedule.utcOffsetMinutes * 60_000);
-  const minutes = local.getUTCHours() * 60 + local.getUTCMinutes();
-  const [fromH, fromM] = schedule.from.split(":").map(Number);
-  const [untilH, untilM] = schedule.until.split(":").map(Number);
-  const from = fromH * 60 + fromM;
-  const until = untilH * 60 + untilM;
-  const left = until - minutes;
+  const { minutes } = localNow(schedule, nowMs);
+  const from = toMinutes(schedule.from);
+  const until = toMinutes(schedule.until);
+  const left = toMinutes(nextLockTime(schedule, nowMs)) - minutes;
   return {
     percent: Math.min(100, Math.max(0, ((minutes - from) / (until - from)) * 100)),
     remaining: left >= 60 ? `${Math.floor(left / 60)}h ${left % 60}m left` : `${left}m left`,

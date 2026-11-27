@@ -32,13 +32,17 @@ public class AccessListService(AppDbContext dbContext) : IAccessListService
             : [];
 
         var schedule = door is null
-            ? new AccessSchedule(false, 0, 0, 0, 0)
+            ? new AccessSchedule(false, 0, 0, 0, 0, false, 0, 0, 0)
             : new AccessSchedule(
                 door.ScheduleEnabled,
                 door.ScheduleFromMinutes,
                 door.ScheduleUntilMinutes,
                 door.ScheduleDays,
-                door.ScheduleUtcOffsetMinutes);
+                door.ScheduleUtcOffsetMinutes,
+                door.ScheduleBreakEnabled,
+                door.ScheduleBreakFromMinutes,
+                door.ScheduleBreakUntilMinutes,
+                door.ScheduleBreakDays);
 
         return new AccessList(ComputeVersion(pins, slots, schedule), pins, slots, schedule);
     }
@@ -52,7 +56,9 @@ public class AccessListService(AppDbContext dbContext) : IAccessListService
         }
         builder.Append('|').AppendJoin(",", slots);
         builder.Append('|').Append(schedule.Enabled).Append(':').Append(schedule.From).Append(':')
-            .Append(schedule.Until).Append(':').Append(schedule.Days).Append(':').Append(schedule.UtcOffsetMinutes);
+            .Append(schedule.Until).Append(':').Append(schedule.Days).Append(':').Append(schedule.UtcOffsetMinutes)
+            .Append('|').Append(schedule.BreakEnabled).Append(':').Append(schedule.BreakFrom).Append(':')
+            .Append(schedule.BreakUntil).Append(':').Append(schedule.BreakDays);
 
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString()));
         return Convert.ToHexStringLower(hash)[..16];

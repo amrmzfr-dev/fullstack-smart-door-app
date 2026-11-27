@@ -15,8 +15,12 @@ public static class DoorScheduleRules
             door.ScheduleEnabled,
             FormatTime(door.ScheduleFromMinutes),
             FormatTime(door.ScheduleUntilMinutes),
-            Enumerable.Range(0, 7).Where(day => (door.ScheduleDays & (1 << day)) != 0).ToList(),
-            door.ScheduleUtcOffsetMinutes);
+            DaysFromMask(door.ScheduleDays),
+            door.ScheduleUtcOffsetMinutes,
+            door.ScheduleBreakEnabled,
+            FormatTime(door.ScheduleBreakFromMinutes),
+            FormatTime(door.ScheduleBreakUntilMinutes),
+            DaysFromMask(door.ScheduleBreakDays));
 
     // Returns an error message, or null when the schedule was applied.
     public static string? Apply(Door door, UpdateDoorScheduleRequest request)
@@ -31,15 +35,9 @@ public static class DoorScheduleRules
             return "The door must lock after it unlocks (Until is later than From, same day).";
         }
 
-        var days = 0;
-        foreach (var day in request.Days ?? [])
+        if (!TryParseDays(request.Days, out var days))
         {
-            if (day is < 0 or > 6)
-            {
-                return "Days must be 0 (Monday) to 6 (Sunday).";
-            }
-
-            days |= 1 << day;
+            return "Days must be 0 (Monday) to 6 (Sunday).";
         }
 
         if (request.Enabled && days == 0)
@@ -47,11 +45,63 @@ public static class DoorScheduleRules
             return "Pick at least one day.";
         }
 
+        // The break: when it is left out (older app), keep the saved one.
+        var breakFrom = door.ScheduleBreakFromMinutes;
+        var breakUntil = door.ScheduleBreakUntilMinutes;
+        var breakDays = door.ScheduleBreakDays;
+        if (request.BreakFrom is not null || request.BreakUntil is not null || request.BreakDays is not null)
+        {
+            if (!TryParseTime(request.BreakFrom, out breakFrom) || !TryParseTime(request.BreakUntil, out breakUntil))
+            {
+                return "Break times must look like 13:00.";
+            }
+
+            if (breakFrom >= breakUntil)
+            {
+                return "The break must end after it starts.";
+            }
+
+            if (!TryParseDays(request.BreakDays, out breakDays))
+            {
+                return "Break days must be 0 (Monday) to 6 (Sunday).";
+            }
+
+            if (request.BreakEnabled && breakDays == 0)
+            {
+                return "Pick at least one day for the break.";
+            }
+
+            door.ScheduleBreakEnabled = request.BreakEnabled;
+        }
+
         door.ScheduleEnabled = request.Enabled;
         door.ScheduleFromMinutes = from;
         door.ScheduleUntilMinutes = until;
-        door.ScheduleDays = days & AllDays;
+        door.ScheduleDays = days;
+        door.ScheduleBreakFromMinutes = breakFrom;
+        door.ScheduleBreakUntilMinutes = breakUntil;
+        door.ScheduleBreakDays = breakDays;
         return null;
+    }
+
+    private static List<int> DaysFromMask(int mask) =>
+        Enumerable.Range(0, 7).Where(day => (mask & (1 << day)) != 0).ToList();
+
+    private static bool TryParseDays(IReadOnlyList<int>? list, out int mask)
+    {
+        mask = 0;
+        foreach (var day in list ?? [])
+        {
+            if (day is < 0 or > 6)
+            {
+                return false;
+            }
+
+            mask |= 1 << day;
+        }
+
+        mask &= AllDays;
+        return true;
     }
 
     private static string FormatTime(int minutes) => $"{minutes / 60:00}:{minutes % 60:00}";

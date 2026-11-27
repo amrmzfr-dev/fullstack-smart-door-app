@@ -22,7 +22,7 @@ import { useNow } from "@/hooks/useNow";
 import { useStats } from "@/hooks/useStats";
 import { METHOD_LABELS, describeEvent, isAlarm } from "@/lib/events";
 import { formatAgo } from "@/lib/format";
-import { describeSchedule, isInsideOpenHours } from "@/lib/schedule";
+import { describeSchedule, isInsideBreak, isInsideOpenHours } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import type { AccessEvent, Door, Stats } from "@/types";
 
@@ -459,7 +459,7 @@ export function OverviewTab({ doors, events, eventsLoading, onGo }: OverviewTabP
                         )}
                       >
                         <CalendarClock className="size-3" />
-                        {insideHours ? "Open hours now" : "Closed hours"}
+                        {insideHours ? "Open hours now" : isInsideBreak(door.schedule, now) ? "Break" : "Closed hours"}
                       </span>
                     )}
                   </div>

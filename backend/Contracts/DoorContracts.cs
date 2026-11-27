@@ -7,8 +7,18 @@ public sealed record CreateDoorRequest(string Name);
 public sealed record RenameDoorRequest(string Name);
 
 // Weekly open hours. From / Until are "HH:mm" in the door's local time; Days
-// are 0 = Monday ... 6 = Sunday.
-public sealed record DoorSchedule(bool Enabled, string From, string Until, IReadOnlyList<int> Days, int UtcOffsetMinutes);
+// are 0 = Monday ... 6 = Sunday. The break locks the door again inside the
+// open hours on its own days (e.g. Friday 13:00 - 14:15).
+public sealed record DoorSchedule(
+    bool Enabled,
+    string From,
+    string Until,
+    IReadOnlyList<int> Days,
+    int UtcOffsetMinutes,
+    bool BreakEnabled,
+    string BreakFrom,
+    string BreakUntil,
+    IReadOnlyList<int> BreakDays);
 public sealed record UpdateDoorSecurityRequest(bool PinRequired);
 
 // The circle (centre + radius in metres) a phone must be inside to unlock.
@@ -18,7 +28,15 @@ public sealed record DoorGeofence(bool Enabled, double? Latitude, double? Longit
         new(door.GeofenceEnabled, door.GeofenceLatitude, door.GeofenceLongitude, door.GeofenceRadiusMeters);
 }
 public sealed record UpdateDoorGeofenceRequest(bool Enabled, double? Latitude, double? Longitude, int RadiusMeters);
-public sealed record UpdateDoorScheduleRequest(bool Enabled, string From, string Until, IReadOnlyList<int> Days);
+public sealed record UpdateDoorScheduleRequest(
+    bool Enabled,
+    string From,
+    string Until,
+    IReadOnlyList<int> Days,
+    bool BreakEnabled,
+    string? BreakFrom,
+    string? BreakUntil,
+    IReadOnlyList<int>? BreakDays);
 
 // Admin view of a door: live state (null while offline / never seen) + PIN
 // state. Never the PIN or key itself.

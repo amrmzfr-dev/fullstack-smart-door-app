@@ -59,7 +59,17 @@ public sealed record AccessListPin(Guid MemberId, string Salt, string Hash);
 
 // Open hours the controller applies itself (it keeps time over NTP). Minutes
 // since local midnight; Days is a bit mask (Monday = bit 0 ... Sunday = bit 6).
-public sealed record AccessSchedule(bool Enabled, int From, int Until, int Days, int UtcOffsetMinutes);
+// The break locks the door inside the open hours on BreakDays.
+public sealed record AccessSchedule(
+    bool Enabled,
+    int From,
+    int Until,
+    int Days,
+    int UtcOffsetMinutes,
+    bool BreakEnabled,
+    int BreakFrom,
+    int BreakUntil,
+    int BreakDays);
 
 public sealed record AccessList(
     string Version,

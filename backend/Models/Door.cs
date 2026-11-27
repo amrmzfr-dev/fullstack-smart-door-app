@@ -46,6 +46,14 @@ public class Door
     public int ScheduleDays { get; set; } = 0b0011111;  // Monday to Friday
     public int ScheduleUtcOffsetMinutes { get; set; } = 8 * 60;  // Malaysia
 
+    // A break inside the open hours: on the chosen days the door locks between
+    // BreakFrom and BreakUntil (e.g. Friday prayers), then unlocks again until
+    // Until. Same units as above.
+    public bool ScheduleBreakEnabled { get; set; } = true;
+    public int ScheduleBreakFromMinutes { get; set; } = 13 * 60;
+    public int ScheduleBreakUntilMinutes { get; set; } = 14 * 60 + 15;
+    public int ScheduleBreakDays { get; set; } = 0b0010000;  // Friday
+
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
 

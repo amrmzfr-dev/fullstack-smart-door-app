@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { errorMessage } from "@/lib/api";
 import { setDoorSchedule } from "@/lib/door";
+import { describeBreak } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import type { Door, DoorSchedule } from "@/types";
 
@@ -19,7 +20,16 @@ interface DoorScheduleCardProps {
 }
 
 function sameSchedule(a: DoorSchedule, b: DoorSchedule): boolean {
-  return a.enabled === b.enabled && a.from === b.from && a.until === b.until && a.days.join() === b.days.join();
+  return (
+    a.enabled === b.enabled &&
+    a.from === b.from &&
+    a.until === b.until &&
+    a.days.join() === b.days.join() &&
+    a.breakEnabled === b.breakEnabled &&
+    a.breakFrom === b.breakFrom &&
+    a.breakUntil === b.breakUntil &&
+    a.breakDays.join() === b.breakDays.join()
+  );
 }
 
 function formatTime(value: string): string {
@@ -50,13 +60,20 @@ export function DoorScheduleCard({ door, onChanged, onNotice }: DoorScheduleCard
   }, [saved]);
 
   const dirty = !sameSchedule(draft, saved);
-  const invalid = draft.from >= draft.until || (draft.enabled && draft.days.length === 0);
+  const breakTimesBad = draft.breakFrom >= draft.breakUntil;
+  const breakDaysMissing = draft.breakEnabled && draft.breakDays.length === 0;
+  const invalid = draft.from >= draft.until || (draft.enabled && draft.days.length === 0) || breakTimesBad || breakDaysMissing;
+  const savedBreak = describeBreak(saved);
+
+  const flip = (list: number[], day: number) =>
+    list.includes(day) ? list.filter((d) => d !== day) : [...list, day].sort((a, b) => a - b);
 
   const toggleDay = (day: number) => {
-    setDraft((current) => ({
-      ...current,
-      days: current.days.includes(day) ? current.days.filter((d) => d !== day) : [...current.days, day].sort((a, b) => a - b),
-    }));
+    setDraft((current) => ({ ...current, days: flip(current.days, day) }));
+  };
+
+  const toggleBreakDay = (day: number) => {
+    setDraft((current) => ({ ...current, breakDays: flip(current.breakDays, day) }));
   };
 
   const save = async () => {
@@ -85,7 +102,7 @@ export function DoorScheduleCard({ door, onChanged, onNotice }: DoorScheduleCard
           <p className="text-sm font-semibold">Open hours</p>
           <p className="mt-0.5 text-xs leading-[1.45] text-muted-foreground">
             {saved.enabled
-              ? `Unlocked ${formatTime(saved.from)} – ${formatTime(saved.until)}, ${describeDays(saved.days)}. Locked otherwise.`
+              ? `Unlocked ${formatTime(saved.from)} – ${formatTime(saved.until)}, ${describeDays(saved.days)}.${savedBreak ? ` ${savedBreak}.` : ""} Locked otherwise.`
               : "Off — the door only opens with a PIN, fingerprint or phone."}
           </p>
         </div>
@@ -145,7 +162,69 @@ export function DoorScheduleCard({ door, onChanged, onNotice }: DoorScheduleCard
         </div>
       </div>
 
+      {/* A break inside the open hours, e.g. Friday prayers: locked again for a while. */}
+      <div className={cn("space-y-3 rounded-xl bg-soft p-3.5", (!draft.enabled || !draft.breakEnabled) && "opacity-60")}>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold">Break</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">Locks again for a while inside the open hours on these days.</p>
+          </div>
+          <Switch
+            label={`Break for ${door.name}`}
+            checked={draft.breakEnabled}
+            disabled={busy}
+            onChange={(breakEnabled) => setDraft((current) => ({ ...current, breakEnabled }))}
+          />
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="space-y-1 text-xs font-medium text-muted-foreground">
+            Locks at
+            <Input
+              type="time"
+              value={draft.breakFrom}
+              disabled={busy}
+              onChange={(event) => setDraft((current) => ({ ...current, breakFrom: event.target.value }))}
+              className="w-32"
+            />
+          </label>
+          <label className="space-y-1 text-xs font-medium text-muted-foreground">
+            Unlocks again at
+            <Input
+              type="time"
+              value={draft.breakUntil}
+              disabled={busy}
+              onChange={(event) => setDraft((current) => ({ ...current, breakUntil: event.target.value }))}
+              className="w-32"
+            />
+          </label>
+        </div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Days with the break">
+          {DAYS.map((label, day) => {
+            const on = draft.breakDays.includes(day);
+            return (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={on}
+                disabled={busy}
+                onClick={() => toggleBreakDay(day)}
+                className={cn(
+                  "h-8 min-w-12 rounded-full border px-2.5 text-xs font-semibold transition-colors disabled:opacity-50",
+                  on
+                    ? "border-transparent bg-primary text-primary-foreground"
+                    : "border-border bg-card text-muted-foreground hover:bg-secondary",
+                )}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {draft.from >= draft.until && <p className="text-xs text-destructive">It must lock later than it unlocks.</p>}
+      {breakTimesBad && <p className="text-xs text-destructive">The break must end after it starts.</p>}
+      {breakDaysMissing && <p className="text-xs text-destructive">Pick at least one day for the break.</p>}
       {draft.enabled && draft.days.length === 0 && <p className="text-xs text-destructive">Pick at least one day.</p>}
 
       <div className="flex justify-end gap-2">

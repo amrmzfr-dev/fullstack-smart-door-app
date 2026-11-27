@@ -13,7 +13,7 @@ import { clearSession, setSession } from "@/lib/auth";
 import { METHOD_LABELS } from "@/lib/events";
 import { formatClockTime, initials } from "@/lib/format";
 import { fetchMyActivity, fetchMyAdminToken, fetchMyProfile, fetchMyUnlock, unlockMyDoor } from "@/lib/member";
-import { describeSchedule, formatClock, isInsideOpenHours, openHoursProgress } from "@/lib/schedule";
+import { describeSchedule, formatClock, isInsideBreak, isInsideOpenHours, nextLockTime, openHoursProgress } from "@/lib/schedule";
 import type { Theme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 import { LoginPage } from "@/pages/LoginPage";
@@ -204,12 +204,15 @@ function UnlockHome({
   };
 
   const progress = door && door.schedule.enabled ? openHoursProgress(door.schedule, now) : null;
+  // Inside today's break (e.g. Friday prayers): locked until it ends.
+  const onBreak = door !== null && isInsideBreak(door.schedule, now);
+  const lockAt = door ? formatClock(nextLockTime(door.schedule, now)) : "";
   const recent = door ? activity.filter((event) => event.type === "granted" && event.doorId === door.id).slice(0, RECENT_COUNT) : [];
 
   const subText = opening
     ? "Opening…"
     : workingHours && door
-      ? `Door remains unlocked until ${formatClock(door.schedule.until)}`
+      ? `Door remains unlocked until ${lockAt}`
       : isOpen && !offline
         ? "Push the door within 5 seconds"
         : offline
@@ -333,7 +336,7 @@ function UnlockHome({
                 </div>
                 <div className="mt-2 flex justify-between text-[11px] opacity-85">
                   <span>{door.schedule.from}</span>
-                  <span>{progress?.remaining ?? "Closed"}</span>
+                  <span>{progress?.remaining ?? (onBreak ? `Break until ${formatClock(door.schedule.breakUntil)}` : "Closed")}</span>
                   <span>{door.schedule.until}</span>
                 </div>
               </div>
@@ -348,7 +351,7 @@ function UnlockHome({
                 className="flex h-[58px] items-center justify-center gap-2.5 rounded-full bg-success/15 text-[15px] font-semibold text-success"
               >
                 <Check className="size-[19px]" strokeWidth={2.5} />
-                Unlocked until {formatClock(door.schedule.until)}
+                Unlocked until {lockAt}
               </div>
             ) : isOpen && !opening && !offline ? (
               <div
