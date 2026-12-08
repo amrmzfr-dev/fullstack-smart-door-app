@@ -20,6 +20,7 @@ import {
   deletePhoneKey,
   setMemberAdmin,
   setMemberDoors,
+  setMemberGateAccess,
   updateMember,
 } from "@/lib/door";
 import { cn } from "@/lib/utils";
@@ -287,6 +288,13 @@ export function PeopleTab({ doors }: { doors: Door[] }) {
               onManageAccount={() => setDialog({ kind: "account", member })}
               onRemoveAccount={() => setDialog({ kind: "remove-account", member })}
               onToggleAdmin={(isAdmin) => setDialog({ kind: "set-admin", member, isAdmin })}
+              onToggleGate={(gateAccess) =>
+                void runForMember(
+                  member,
+                  () => setMemberGateAccess(member.id, gateAccess),
+                  gateAccess ? `${member.name} can now use the gate` : `${member.name} can no longer use the gate`,
+                )
+              }
               onHistory={() => setDialog({ kind: "history", member })}
             />
           ))}

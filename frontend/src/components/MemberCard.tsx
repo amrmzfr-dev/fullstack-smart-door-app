@@ -23,6 +23,7 @@ interface MemberCardProps {
   onManageAccount: () => void;
   onRemoveAccount: () => void;
   onToggleAdmin: (isAdmin: boolean) => void;
+  onToggleGate: (gateAccess: boolean) => void;
   onHistory: () => void;
 }
 
@@ -40,6 +41,7 @@ export function MemberCard({
   onManageAccount,
   onRemoveAccount,
   onToggleAdmin,
+  onToggleGate,
   onHistory,
 }: MemberCardProps) {
   const allowedDoors = doors.filter((door) => member.doorIds.includes(door.id));
@@ -142,6 +144,24 @@ export function MemberCard({
               disabled={busy}
               label={`Let ${member.name} use the admin panel`}
               onChange={onToggleAdmin}
+            />
+          </div>
+        )}
+        {member.username !== null && (
+          <div className="flex items-center gap-3 pl-7">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">Gate</p>
+              <p className="text-xs text-muted-foreground">
+                {member.gateAccess
+                  ? "On — they can open and close the gate from their phone."
+                  : "Off — no gate button for them."}
+              </p>
+            </div>
+            <Switch
+              checked={member.gateAccess}
+              disabled={busy}
+              label={`Let ${member.name} use the gate`}
+              onChange={onToggleGate}
             />
           </div>
         )}

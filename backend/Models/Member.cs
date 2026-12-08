@@ -20,6 +20,11 @@ public class Member
     // On: this person can also open the admin panel from their account page
     // (the bottom bar under Unlock). Only an admin can switch it on.
     public bool IsAdmin { get; set; }
+
+    // On: this person can press the gate (open / stop / close) from their
+    // Unlock page. Off by default: unlike doors, the gate is only for
+    // certain people. Only an admin can switch it on.
+    public bool GateAccess { get; set; }
     public DateTimeOffset? LastLoginAt { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

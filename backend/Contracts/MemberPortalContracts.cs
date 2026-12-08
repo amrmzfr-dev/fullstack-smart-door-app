@@ -38,6 +38,7 @@ public sealed record MemberProfileResponse(
     string? PasswordHint,
     DateTimeOffset? LastLoginAt,
     bool IsAdmin,
+    bool GateAccess,
     int Phones,
     int Fingerprints,
     IReadOnlyList<MemberDoorResponse> Doors);

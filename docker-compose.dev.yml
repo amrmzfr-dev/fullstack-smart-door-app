@@ -65,6 +65,11 @@ services:
     env_file: .env.dev
     volumes:
       - firmware_data:/app/firmware  # OTA firmware files, survive redeploys
+      - gate_firmware_data:/app/gate-firmware  # gate device firmware, kept apart from the door's
+    # Reach the gate's MQTT broker, which runs in the old gate stack on this
+    # same server (Gate__Mqtt__Host=host.docker.internal).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:8099:8080"
     networks:
@@ -85,6 +90,7 @@ volumes:
   postgres_data:
   redis_data:
   firmware_data:
+  gate_firmware_data:
 
 networks:
   default:

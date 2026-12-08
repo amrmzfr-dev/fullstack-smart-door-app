@@ -26,7 +26,8 @@ public sealed record MemberResponse(
     string? PasswordHint,
     DateTimeOffset? AccountCreatedAt,
     DateTimeOffset? LastLoginAt,
-    bool IsAdmin)
+    bool IsAdmin,
+    bool GateAccess)
 {
     public static MemberResponse From(Member member) =>
         new(
@@ -47,5 +48,6 @@ public sealed record MemberResponse(
             member.PasswordHint,
             member.AccountCreatedAt,
             member.LastLoginAt,
-            member.IsAdmin);
+            member.IsAdmin,
+            member.GateAccess);
 }

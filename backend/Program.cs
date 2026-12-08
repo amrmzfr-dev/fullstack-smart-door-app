@@ -91,6 +91,15 @@ builder.Services.AddScoped<IStatsService, StatsService>();
 builder.Services.AddSingleton<IDoorCommandSignal, DoorCommandSignal>();
 builder.Services.AddHostedService<DoorMqttHostedService>();
 
+// The gate (alarm sensor, buzzer, position sensor, open button) on its own
+// MQTT broker. Off when Gate:Mqtt:Host is empty. See GateOptions.
+builder.Services.Configure<GateOptions>(builder.Configuration.GetSection(GateOptions.Section));
+builder.Services.AddSingleton<IGateStateStore, RedisGateStateStore>();
+builder.Services.AddSingleton<IGateMqttPublisher, GateMqttPublisher>();
+builder.Services.AddSingleton<GateFirmwareFiles>();
+builder.Services.AddScoped<IGateControlService, GateControlService>();
+builder.Services.AddHostedService<GateMqttHostedService>();
+
 var allowedOrigins = builder.Configuration
     .GetSection("Cors:AllowedOrigins")
     .Get<string[]>() ?? ["http://localhost:5173"];
@@ -172,6 +181,10 @@ using (var scope = app.Services.CreateScope())
     await dbContext.Database.MigrateAsync();
     await UserSeeder.SeedAsync(dbContext, app.Configuration);
     await DoorSeeder.SeedAsync(dbContext, app.Configuration);
+    await GateAccessSeeder.SeedAsync(
+        dbContext,
+        scope.ServiceProvider.GetRequiredService<Microsoft.Extensions.Options.IOptions<GateOptions>>().Value,
+        app.Logger);
 }
 
 app.UseCors("Frontend");

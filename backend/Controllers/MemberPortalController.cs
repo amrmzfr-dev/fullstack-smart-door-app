@@ -131,6 +131,7 @@ public class MemberPortalController(
             member.PasswordHint,
             member.LastLoginAt,
             member.IsAdmin,
+            member.GateAccess,
             phones,
             fingerprints,
             responses));

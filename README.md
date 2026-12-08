@@ -99,3 +99,34 @@ PINs and fingerprints set in the web app work.
   (see `.env.prod.example` / `.env.dev.example`). The admin login and the
   door's `Device__ApiKey` are in there.
 - New database changes apply by themselves when the backend starts.
+
+## Gate (merged from gate-sensor)
+
+The gate (alarm sensor, buzzer, position sensor and the open/stop/close
+button) now lives in this app. Its firmware is in `firmware/gate-transmitter`,
+`firmware/gate-receiver` and `firmware/gate-position`. The devices still talk
+to their own MQTT broker (the one from the old gate stack). Nothing on the
+devices changed.
+
+- **Who can use it:** only people with **Gate** switched on in People. It is off
+  by default. `Gate__AccessUsernames` switches it on for a list of usernames at
+  startup. It never switches anyone off.
+- **Admins** get a **Gate** page: press, silence, devices, who pressed, alarm
+  history, settings and firmware.
+- **`Gate__Primary=false`** (now, while the old gate app still runs): this app
+  watches the gate and can press it. The old app still runs the alarm chain,
+  settings and firmware.
+- **`Gate__Primary=true`** (after the old gate app is switched off): this app
+  runs the alarm chain and sends the settings and firmware itself.
+- Leave `Gate__Mqtt__Host` empty to switch every gate feature off.
+
+### Try it locally
+
+1. Start the old gate stack's broker (in `fullstack-gate-sensor`:
+   `docker compose up -d mosquitto`). It listens on `localhost:1883`.
+2. `docker compose up -d` here (Postgres 5433, Redis 6380).
+3. `cd backend && dotnet run`. The database update runs by itself.
+   `appsettings.Development.json` already points the gate at `localhost:1883`.
+4. `cd frontend && npm install && npm run dev`.
+5. In People, open a person with a sign-in and switch **Gate** on. Sign in as
+   them and the gate card shows under Unlock.

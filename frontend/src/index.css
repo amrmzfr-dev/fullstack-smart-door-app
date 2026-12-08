@@ -26,6 +26,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
+  --color-gate: var(--gate);
+  --color-gate-foreground: var(--gate-foreground);
   --color-warning: var(--warning);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -59,6 +61,9 @@
   --accent-foreground: #1747c9;
   --destructive: #d93f3f;
   --success: #1f9d5c;
+  /* Gate pages: same layout as the door, orange instead of blue */
+  --gate: #ea6a0c;
+  --gate-foreground: #ffffff;
   --warning: #b8860b;
   --border: #e3e9f1;
   --input: #d5dee9;
@@ -100,6 +105,8 @@
   --accent-foreground: #86a8ff;
   --destructive: #ff6b6b;
   --success: #3dd68c;
+  --gate: #e3650a;
+  --gate-foreground: #ffffff;
   --warning: #f4c33f;
   --border: #232835;
   --input: #2d3445;
@@ -544,5 +551,42 @@
   .keypad-layout {
     grid-template-areas: "vault pad" "finger pad" "note pad";
     grid-template-columns: minmax(0, 300px) minmax(0, 340px);
+  }
+}
+
+/* No zooming: the app always fits the screen. pan-x/pan-y keeps normal
+   scrolling and swiping but drops pinch-zoom and double-tap zoom. */
+html,
+body {
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* Press button: the square outlines glow outwards in the button's colour
+   after a successful press (colour comes from currentColor). */
+/* A ring that grows out of the outline and fades away. It starts and ends
+   invisible, so one pulse flows into the next with no jump or blink. */
+@keyframes press-success-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1.14);
+    opacity: 0;
+  }
+}
+
+.animate-press-success {
+  animation: press-success-pulse 2s cubic-bezier(.2, .6, .35, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-press-success {
+    animation: none;
   }
 }

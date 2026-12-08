@@ -93,6 +93,24 @@ export function apiDelete<T = void>(path: string): Promise<T> {
   return request<T>("DELETE", path);
 }
 
+// Multipart upload (files). Same sign-in and error handling as the JSON calls.
+export async function apiUpload<T>(path: string, form: FormData): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: "POST",
+    headers: { Accept: "application/json", ...authHeaders(path) },
+    body: form,
+  });
+  if (!response.ok) {
+    if (response.status === 401 && activeToken(path) !== null) {
+      if (usesMemberToken(path)) clearMemberSession();
+      else clearSession();
+    }
+    const text = await response.text();
+    throw new HttpError(readErrorMessage(text, response.statusText), response.status);
+  }
+  return (await response.json()) as T;
+}
+
 export function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof HttpError && error.status !== 401 && error.status < 500) {
     return error.message;

@@ -120,6 +120,19 @@ public class MemberService(
         return ServiceResult<Member>.Ok(member);
     }
 
+    public async Task<ServiceResult<Member>> SetGateAccessAsync(Guid id, bool gateAccess, CancellationToken cancellationToken)
+    {
+        var member = await FindAsync(id, cancellationToken);
+        if (member is null)
+        {
+            return NotFound();
+        }
+
+        member.GateAccess = gateAccess;
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return ServiceResult<Member>.Ok(member);
+    }
+
     public async Task<ServiceResult<Member>> ClearAccountAsync(Guid id, CancellationToken cancellationToken)
     {
         var member = await FindAsync(id, cancellationToken);

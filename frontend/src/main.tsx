@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { App } from "@/App";
 import { clearSession } from "@/lib/auth";
 import { clearMemberSession } from "@/lib/memberAuth";
+import { blockZoom } from "@/lib/noZoom";
 import { applyTheme, getStoredTheme } from "@/lib/theme";
 import "@/index.css";
 
@@ -35,6 +36,8 @@ const root = document.getElementById("root");
 if (root === null) {
   throw new Error("Missing #root element");
 }
+
+blockZoom();
 
 createRoot(root).render(
   <StrictMode>

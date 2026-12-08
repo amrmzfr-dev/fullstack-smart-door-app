@@ -64,6 +64,17 @@ public class MembersController(IMemberService memberService) : ControllerBase
         return this.ToActionResult(result, member => Ok(MemberResponse.From(member)));
     }
 
+    // Let the person press the gate from their Unlock page (or take it away).
+    [HttpPut("{id:guid}/gate")]
+    public async Task<ActionResult<MemberResponse>> SetGateAccessAsync(
+        Guid id,
+        [FromBody] SetMemberGateAccessRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result = await memberService.SetGateAccessAsync(id, request.GateAccess, cancellationToken);
+        return this.ToActionResult(result, member => Ok(MemberResponse.From(member)));
+    }
+
     [HttpDelete("{id:guid}/account")]
     public async Task<ActionResult<MemberResponse>> ClearAccountAsync(Guid id, CancellationToken cancellationToken)
     {

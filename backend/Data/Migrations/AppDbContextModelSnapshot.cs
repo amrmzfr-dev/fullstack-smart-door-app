@@ -253,6 +253,64 @@ namespace SmartDoor.Api.Data.Migrations
                     b.ToTable("Fingerprints");
                 });
 
+            modelBuilder.Entity("SmartDoor.Api.Models.GateControlEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("FirstPressedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("LastPressedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("PressCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Username", "LastPressedAt");
+
+                    b.ToTable("GateControlEvents");
+                });
+
+            modelBuilder.Entity("SmartDoor.Api.Models.GateEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Event")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<DateTime?>("ReceiverConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RelayedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Timestamp");
+
+                    b.ToTable("GateEvents");
+                });
+
             modelBuilder.Entity("SmartDoor.Api.Models.Member", b =>
                 {
                     b.Property<Guid>("Id")
@@ -269,6 +327,11 @@ namespace SmartDoor.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
+
+                    b.Property<bool>("GateAccess")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<bool>("IsAdmin")
                         .ValueGeneratedOnAdd()

@@ -13,6 +13,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AccessEvent> AccessEvents => Set<AccessEvent>();
     public DbSet<DeviceCommand> DeviceCommands => Set<DeviceCommand>();
     public DbSet<PhoneKey> PhoneKeys => Set<PhoneKey>();
+    public DbSet<GateEvent> GateEvents => Set<GateEvent>();
+    public DbSet<GateControlEvent> GateControlEvents => Set<GateControlEvent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -44,6 +46,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             entity.Property(m => m.Enabled).HasDefaultValue(true);
             entity.Property(m => m.Username).HasMaxLength(32);
             entity.Property(m => m.IsAdmin).HasDefaultValue(false);
+            entity.Property(m => m.GateAccess).HasDefaultValue(false);
             entity.Property(m => m.PasswordHint).HasMaxLength(64);
             entity.HasIndex(m => m.Username).IsUnique();
         });
@@ -119,6 +122,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
                 .WithMany()
                 .HasForeignKey(c => c.DoorId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<GateEvent>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Event).IsRequired().HasMaxLength(8);
+            entity.HasIndex(e => e.Timestamp);
+        });
+
+        modelBuilder.Entity<GateControlEvent>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Username).IsRequired().HasMaxLength(64);
+            entity.Property(e => e.Name).HasMaxLength(64);
+            entity.HasIndex(e => new { e.Username, e.LastPressedAt });
         });
     }
 }

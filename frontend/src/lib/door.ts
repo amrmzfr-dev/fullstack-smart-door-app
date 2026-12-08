@@ -89,6 +89,10 @@ export function setMemberAdmin(id: string, isAdmin: boolean): Promise<Member> {
   return apiPut<Member>(`/members/${id}/admin`, { isAdmin });
 }
 
+export function setMemberGateAccess(id: string, gateAccess: boolean): Promise<Member> {
+  return apiPut<Member>(`/members/${id}/gate`, { gateAccess });
+}
+
 export function clearMemberAccount(id: string): Promise<Member> {
   return apiDelete<Member>(`/members/${id}/account`);
 }

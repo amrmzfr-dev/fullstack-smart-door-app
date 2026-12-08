@@ -134,6 +134,8 @@ export interface Member {
   lastLoginAt: string | null;
   // Can also open the admin panel from their account page.
   isAdmin: boolean;
+  // Can press the gate from their Unlock page (off by default).
+  gateAccess: boolean;
 }
 
 export interface DeviceCommand {
@@ -286,7 +288,106 @@ export interface MemberProfile {
   passwordHint: string | null;
   lastLoginAt: string | null;
   isAdmin: boolean;
+  gateAccess: boolean;
   phones: number;
   fingerprints: number;
   doors: MemberDoor[];
+}
+
+// ---- Gate ----
+
+export type GateDevice = "transmitter" | "receiver" | "position";
+
+export interface GateDeviceStatus {
+  device: GateDevice;
+  online: boolean;
+  lastSeenAt: string | null;
+  firmwareVersion: string | null;
+  ipAddress: string | null;
+}
+
+export interface GatePosition {
+  // 0-100, or -1 when unknown.
+  percentOpen: number;
+  positionKnown: boolean;
+  rawAngle: number | null;
+  cumulativeTicks: number | null;
+  magnetOk: boolean | null;
+  updatedAt: string | null;
+}
+
+export interface GateOverview {
+  enabled: boolean;
+  // false while the old gate app is still running: settings and firmware are read-only here.
+  primary: boolean;
+  alertActive: boolean;
+  alertUpdatedAt: string | null;
+  position: GatePosition;
+  devices: GateDeviceStatus[];
+}
+
+export interface MemberGate {
+  enabled: boolean;
+  // The transmitter (gate controller).
+  online: boolean;
+  // The receiver (buzzer).
+  receiverOnline: boolean;
+  alertActive: boolean;
+  position: GatePosition;
+}
+
+export interface GateEvent {
+  id: string;
+  event: "on" | "off";
+  timestamp: string;
+  relayedAt: string | null;
+  receiverConfirmedAt: string | null;
+}
+
+export interface GatePress {
+  id: string;
+  username: string;
+  name: string | null;
+  firstPressedAt: string;
+  lastPressedAt: string;
+  pressCount: number;
+}
+
+export interface GateReceiverConfig {
+  beepOnMs: number;
+  beepGapMs: number;
+  pauseMs: number;
+  beepsPerCycle: number;
+  alertWindowMs: number;
+  acknowledgeCooldownMs: number;
+}
+
+export interface GateTransmitterConfig {
+  pingIntervalMs: number;
+  debounceMs: number;
+}
+
+export interface GatePositionConfig {
+  rawClosed: number;
+  rawOpen: number;
+  openTicksSpan: number;
+  pollIntervalMs: number;
+  closedCumulativeTicksAtCalibration: number | null;
+}
+
+export interface GateSettings {
+  receiver: GateReceiverConfig;
+  transmitter: GateTransmitterConfig;
+  position: GatePositionConfig;
+}
+
+export interface GateFirmwareManifest {
+  version: string;
+  url: string;
+  md5: string;
+}
+
+export interface GateFirmwareStatus {
+  device: GateDevice;
+  manifest: GateFirmwareManifest | null;
 }
