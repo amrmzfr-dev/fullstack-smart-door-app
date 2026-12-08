@@ -184,6 +184,32 @@ export function PressButton({ tone, label, hint, icon, busy, success, disabled, 
         {/* a second, larger square around it */}
         <Outline size={COVER + OUTER_GAP * 2} radius={10} glow={success} glowClass={TONE[tone].text} delayed />
 
+        {/* Housing + cap. The part of their shadow that falls below the floor is
+            hidden where the glass stands, with a soft edge that slides sideways
+            exactly with the glass. (The glass casts its own shadow there.) */}
+        <div
+          className="absolute inset-y-0 left-1/2 flex items-center justify-center"
+          style={(() => {
+            const w = COVER + 160; // floor sits 80px in from this box's left side
+            const image = `linear-gradient(#000, #000), linear-gradient(to right, #000 ${w + 80 - 16}px, transparent ${w + 80 + 16}px)`;
+            const size = `100% calc(50% + ${COVER / 2 - GLASS_RAISE + GLASS_DEPTH}px), ${w * 2}px 100%`;
+            const position = `0 0, ${offset - w}px 0`;
+            const transition = dragging ? "none" : "mask-position .34s cubic-bezier(.3,.9,.3,1), -webkit-mask-position .34s cubic-bezier(.3,.9,.3,1)";
+            return {
+              width: w,
+              marginLeft: -w / 2,
+              maskImage: image,
+              WebkitMaskImage: image,
+              maskSize: size,
+              WebkitMaskSize: size,
+              maskPosition: position,
+              WebkitMaskPosition: position,
+              maskRepeat: "no-repeat",
+              WebkitMaskRepeat: "no-repeat",
+              transition,
+            };
+          })()}
+        >
         {/* the housing the cap sinks into */}
         <span
           className="absolute rounded-full transition-shadow duration-100"
@@ -225,11 +251,12 @@ export function PressButton({ tone, label, hint, icon, busy, success, disabled, 
             {hint}
           </span>
         </button>
+        </div>
 
         {/* Clip box for the glass only, wide enough that it never shows. */}
         <div
           className="pointer-events-none absolute z-10 overflow-hidden"
-          style={{ width: 700, height: COVER + 18, left: "50%", top: "50%", marginLeft: -COVER / 2, marginTop: -(COVER / 2) - GLASS_RAISE }}
+          style={{ width: 760, height: COVER + 70, left: "50%", top: "50%", marginLeft: -COVER / 2 - 60, marginTop: -(COVER / 2) - GLASS_RAISE }}
         >
           {/* the glass */}
           <div
@@ -249,7 +276,7 @@ export function PressButton({ tone, label, hint, icon, busy, success, disabled, 
                 armRelock(RELOCK_IDLE_MS);
               }
             }}
-            className="pointer-events-auto absolute top-0 left-0 cursor-grab touch-none outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
+            className="pointer-events-auto absolute top-0 left-[60px] cursor-grab touch-none outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing"
             style={{
               width: COVER,
               height: COVER,
@@ -260,14 +287,26 @@ export function PressButton({ tone, label, hint, icon, busy, success, disabled, 
             {/* The glass's front edge (the side you actually see): the strip between the
                 lid's bottom outline and the same outline one thickness lower. Bright on the
                 flat front, darker where it curves round the corners, to show the shape. */}
+            {/* Shadow the glass casts on the ground, like the button's: from its bottom
+                face, only outside the glass, and it travels with the glass. */}
+            <span
+              className="pointer-events-none absolute left-0"
+              style={{
+                top: GLASS_DEPTH,
+                width: COVER,
+                height: COVER,
+                borderRadius: 14,
+                boxShadow: "0 10px 18px rgba(0,0,0,.4)",
+              }}
+            />
             <GlassEdge />
             {/* lid */}
-            <span className="absolute inset-0 flex items-end justify-center overflow-hidden rounded-[14px] border border-white/35 bg-white/25 pb-3.5 shadow-[inset_0_-14px_26px_rgba(0,0,0,.12),0_24px_26px_rgba(0,0,0,.45)] backdrop-blur-[7px] backdrop-saturate-125 dark:border-white/20 dark:bg-white/10">
+            <span className="absolute inset-0 flex items-end justify-center overflow-hidden rounded-[14px] border border-white/60 bg-white/30 pb-3.5 shadow-[inset_0_-14px_26px_rgba(255,255,255,.18)] backdrop-blur-[7px] backdrop-saturate-125 dark:border-white/20 dark:bg-white/10 dark:shadow-[inset_0_-14px_26px_rgba(0,0,0,.12)]">
               {/* Seen through the top: the far wall of the glass (a faint band along the top),
                   and the glass's bottom edge one thickness lower, blurred because it is
                   seen through the frosted glass. */}
               <span
-                className="pointer-events-none absolute inset-x-0 rounded-[13px] border-[1.5px] border-white/30 blur-[2px]"
+                className="pointer-events-none absolute inset-x-0 rounded-[13px] border-[1.5px] border-white/70 blur-[2px] dark:border-white/30"
                 style={{ top: GLASS_DEPTH, bottom: -GLASS_DEPTH }}
               />
               {/* far wall: everything above the bottom-edge curve, corners included */}
@@ -276,7 +315,7 @@ export function PressButton({ tone, label, hint, icon, busy, success, disabled, 
                 Slide cover
                 <ChevronsRight className="size-3.5" />
               </span>
-              <span className="absolute top-1/2 right-[9px] h-14 w-[13px] -translate-y-1/2 rounded-md border border-white/45 bg-white/25" />
+              <span className="absolute top-1/2 right-[9px] h-14 w-[13px] -translate-y-1/2 rounded-md border border-white/80 bg-white/50 dark:border-white/45 dark:bg-white/25" />
             </span>
           </div>
         </div>
@@ -365,14 +404,21 @@ function GlassEdge() {
       aria-hidden
     >
       <defs>
-        <linearGradient id={shadeId} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0%" stopColor="rgb(78,98,110)" stopOpacity="0.92" />
-          <stop offset={corner} stopColor="rgb(158,186,200)" stopOpacity="0.85" />
-          <stop offset={cornerEnd} stopColor="rgb(158,186,200)" stopOpacity="0.85" />
-          <stop offset="100%" stopColor="rgb(78,98,110)" stopOpacity="0.92" />
+        <linearGradient id={`${shadeId}-light`} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0%" stopColor="rgb(228,234,239)" stopOpacity=".95" />
+          <stop offset={corner} stopColor="rgb(248,250,252)" stopOpacity=".95" />
+          <stop offset={cornerEnd} stopColor="rgb(248,250,252)" stopOpacity=".95" />
+          <stop offset="100%" stopColor="rgb(228,234,239)" stopOpacity=".95" />
+        </linearGradient>
+        <linearGradient id={`${shadeId}-dark`} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0%" stopColor="rgb(78,98,110)" stopOpacity=".92" />
+          <stop offset={corner} stopColor="rgb(158,186,200)" stopOpacity=".85" />
+          <stop offset={cornerEnd} stopColor="rgb(158,186,200)" stopOpacity=".85" />
+          <stop offset="100%" stopColor="rgb(78,98,110)" stopOpacity=".92" />
         </linearGradient>
       </defs>
-      <path d={path} fill={`url(#${shadeId})`} />
+      <path d={path} fill={`url(#${shadeId}-light)`} className="dark:hidden" />
+      <path d={path} fill={`url(#${shadeId}-dark)`} className="hidden dark:inline" />
     </svg>
   );
 }
@@ -407,14 +453,21 @@ function GlassFarWall() {
       aria-hidden
     >
       <defs>
-        <linearGradient id={shadeId} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0%" stopColor="rgb(120,146,160)" stopOpacity="0.4" />
-          <stop offset={corner} stopColor="rgb(40,52,60)" stopOpacity="0.4" />
-          <stop offset={cornerEnd} stopColor="rgb(40,52,60)" stopOpacity="0.4" />
-          <stop offset="100%" stopColor="rgb(120,146,160)" stopOpacity="0.4" />
+        <linearGradient id={`${shadeId}-light`} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0%" stopColor="rgb(255,255,255)" stopOpacity=".42" />
+          <stop offset={corner} stopColor="rgb(255,255,255)" stopOpacity=".28" />
+          <stop offset={cornerEnd} stopColor="rgb(255,255,255)" stopOpacity=".28" />
+          <stop offset="100%" stopColor="rgb(255,255,255)" stopOpacity=".42" />
+        </linearGradient>
+        <linearGradient id={`${shadeId}-dark`} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0%" stopColor="rgb(120,146,160)" stopOpacity=".4" />
+          <stop offset={corner} stopColor="rgb(40,52,60)" stopOpacity=".4" />
+          <stop offset={cornerEnd} stopColor="rgb(40,52,60)" stopOpacity=".4" />
+          <stop offset="100%" stopColor="rgb(120,146,160)" stopOpacity=".4" />
         </linearGradient>
       </defs>
-      <path d={path} fill={`url(#${shadeId})`} />
+      <path d={path} fill={`url(#${shadeId}-light)`} className="dark:hidden" />
+      <path d={path} fill={`url(#${shadeId}-dark)`} className="hidden dark:inline" />
     </svg>
   );
 }
